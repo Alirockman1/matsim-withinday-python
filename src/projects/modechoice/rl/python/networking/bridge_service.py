@@ -50,9 +50,9 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
         """
         with self._lock:
             agent = self._get_or_create_agent(agent_tag)
-            state = prepare_state(agent_tag, observation, self.trip_memory, True)
+            state = prepare_state(agent_tag, observation, self.trip_memory, False)
 
-            if not agent.terminal and dataset != "test":
+            if dataset != "test":
                 agent.init_state(state)
 
             chosen_mode = get_chosen_action(agent_tag, agent, self.trip_memory, dataset)
@@ -68,10 +68,10 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
 
             agent = self._get_or_create_agent(agent_tag)
             
-            agent.terminal = feedback.isTerminal
             reward   = feedback.reward
             matsim_score = feedback.matsimScore
             agent_trip_memory = self.trip_memory.get(agent_tag, None)
+            agent_trip_memory["terminal"] = feedback.isTerminal
 
             if not agent_trip_memory:
                 raise KeyError(f"No active memory record found for agent ID: '{agent_tag}'")
@@ -92,7 +92,7 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
                 raise KeyError(f"No active memory record found for agent ID: '{agent_tag}'")
 
             # Determine next state based on terminal flag
-            if agent.terminal:
+            if agent_trip_memory.get("terminal"):
                 previous_state = agent_trip_memory.get("state")
                 previous_action = agent_trip_memory.get("mode")
                 next_state = None
@@ -127,9 +127,6 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
                 self.trip_memory.clear()
             
             Agent.increment_simulation_iteration()
-
-            for agent_ID , agent in self.agents.items():
-                agent.terminal = False
             
             return {"status": "memory_cleared"}
 

@@ -12,6 +12,7 @@ class Memory:
                 "action_counts": {
                     action: 0 for action in available_actions
                 },
+                "update_counts": {},
             }
 
         entry = self._states[state]
@@ -42,6 +43,18 @@ class Memory:
         entry = self._states.get(state)
         return entry["action_counts"].get(action, 0) if entry else 0
 
+    def record_update(self, state, action):
+        """Record one Q-update of (state, action); returns the new update count."""
+        entry = self._states.setdefault(
+            state, {"state_count": 0, "action_counts": {}, "update_counts": {}})
+        counts = entry.setdefault("update_counts", {})   # also works for old checkpoints
+        counts[action] = counts.get(action, 0) + 1
+        return counts[action]
+
+    def get_update_count(self, state, action):
+        entry = self._states.get(state)
+        return entry.get("update_counts", {}).get(action, 0) if entry else 0
+
     def summary(self):
         """Returns aggregate metrics counts from memory."""
         total_states_visited = sum(entry.get("state_count", 0) for entry in self._states.values())
@@ -62,6 +75,7 @@ class Memory:
             str(state): {
                 "state_count": entry.get("state_count", 0),
                 "action_counts": entry.get("action_counts", {}),
+                "update_counts": entry.get("update_counts", {}),
             }
             for state, entry in self._states.items()
         }

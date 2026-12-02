@@ -1,0 +1,32 @@
+# Ignore version control
+.git
+.gitignore
+
+# Ignore output and results folders
+/scenarios/*/output/
+/scenarios/**/output/
+output/
+**/output/
+
+# Ignore image archives, tarballs, and SIF files
+*.tar
+*.sif
+*.gz
+
+# Ignore logs and temporary files
+/tmp/
+**/tmp/
+*.log
+logs/
+**/logs/
+
+# Ignore Maven build artifacts and target directories
+target/
+.mvn/
+**/target/
+
+# Ignore local Python cache and IDE files
+__pycache__/
+*.pyc
+.vscode/
+.idea/

@@ -28,6 +28,8 @@ class DecentralizedQLearningAgent:
     _file_path = ""
     _simulation_iteration = 0
     _random_seed = RANDOM_SEED
+    _initial_q_value = 600.0
+    _min_action_visits = 5
     max_training_iteration = 100
     _modes = []
     _checkpoint_model = ""
@@ -53,6 +55,7 @@ class DecentralizedQLearningAgent:
         cls._checkpoint_model = str(config_args.get("checkpointModel", cls._checkpoint_model))
         cls._simulation_iteration = 0
         cls._random_seed = int(config_args.get("randomSeed", cls.RANDOM_SEED))
+        cls._initial_q_value = float(config_args.get("initialQ", cls._initial_q_value))
 
         print(f"PYTHON SERVICE: random seed = {cls._random_seed}")
 
@@ -221,15 +224,25 @@ class DecentralizedQLearningAgent:
 
         if state_tuple not in self._q_table:
             # Initialize all possible modes (optimistic initial value)
-            self._q_table[state_tuple] = {mode: 600.0 for mode in self._modes}
+            self._q_table[state_tuple] = {mode: self._initial_q_value for mode in self._modes}
 
         self._memory.record_state(state_tuple, self._modes)
 
-    def decay_epsilon(self, iteration):
+    def _epsilon_at_state(self, state):
+        n = max(0, self._memory.get_state_count(state) - 1)
+        return max(self._epsilon_min, self._initial_epsilon * (self._epsilon_decay ** n))
+
+    def _epsilon_at_iteration(self, iteration):
+        return max(self._epsilon_min, self._initial_epsilon * (self._epsilon_decay ** iteration))
+
+    def decay_epsilon(self, iteration, state=None):
         ''' Updates the epsilon value for the current iteration. '''
         self._current_iteration = iteration + self._previous_iteration
-        self._epsilon = max(self._epsilon_min,
-                            self._initial_epsilon * (self._epsilon_decay ** self._current_iteration))
+        
+        if state is None:
+            self._epsilon = self._epsilon_at_iteration(self._current_iteration)
+        else:
+            self._epsilon = self._epsilon_at_state(state)
 
     def choose_action_train(self, state, available_modes):
         ''' Epsilon-Greedy selection for mode choices for this specific agent. '''
@@ -250,7 +263,8 @@ class DecentralizedQLearningAgent:
             Return default pedestrian mode if the state doesn't exist. '''
 
         try:
-            return self._greedy(state, available_modes, break_ties_randomly=False)
+            tried = [m for m in sorted(available_modes) if self._memory.get_update_count(state, m) > 0]
+            return self._greedy(state, tried or sorted(available_modes), break_ties_randomly=False)
         except (KeyError, TypeError):
             return "pedestrian"
 
@@ -261,7 +275,8 @@ class DecentralizedQLearningAgent:
 
         if self._current_iteration >= self.max_training_iteration:
             return
-
+        
+        self._memory.record_update(state, action)
         current_q_value = self._q_table[state][action]
 
         if next_state is None:

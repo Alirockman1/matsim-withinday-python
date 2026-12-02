@@ -222,8 +222,9 @@ public class AgentSelector {
         }
  
         // Draw the test set first
-        long testSeed = this.randomSeed;
-        long trainSeed = this.randomSeed + 1L;
+        long splitSeed = (this.configGroup.getSplitSeed() >= 0)? this.configGroup.getSplitSeed(): this.randomSeed;
+        long testSeed = splitSeed;
+        long trainSeed = splitSeed + 1L;
         
         // Sample the train dataset
         int samplePopulationSize = samplingBaseSize(total);

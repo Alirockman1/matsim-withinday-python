@@ -53,7 +53,7 @@ def get_chosen_action(agent_id, agent, trip_memory, dataset):
     
     # Update the epsilon value for the iteration
     if dataset != "test":
-        agent.decay_epsilon(iteration)
+        agent.decay_epsilon(iteration, state=memory['state'])
         mode = agent.choose_action_train(memory['state'], memory['available_modes'])
     else:
         mode = agent.choose_action_evaluation(memory['state'], memory['available_modes'])

@@ -11,6 +11,8 @@ target/
 output/
 bin/
 test/output/
+images/
+backup/
 
 # Binaries & Maven artifacts
 *.jar
@@ -26,5 +28,7 @@ dependency-reduced-pom.xml
 *.tar
 
 # HPC shell scrips
-run_matsim_random_HPC.sh
-run_matsim_RL_HPC.sh
+run_matsim_random.sh
+run_matsim_discrete_choice.sh
+run_matsim_RL.sh
+run_matsim_RL_optimization.sh

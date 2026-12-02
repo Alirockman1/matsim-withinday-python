@@ -294,6 +294,7 @@
         <!--<param name="trainAgentIDList" value="32286_2,43497_2" />-->
 		<!--<param name="trainAgentIDList" value="10047_1" />-->
 		<param name="samplingPercentage" value="0.01" />
+		<param name="splitSeed" value="42" />
 		<param name="agentsPerIteration" value="1" />
         <param name="modes" value="car,pt,bike,pedestrian" />
         <param name="tourBasedModes" value="car,bike" />

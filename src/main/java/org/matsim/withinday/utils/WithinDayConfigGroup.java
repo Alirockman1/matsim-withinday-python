@@ -18,6 +18,7 @@ public class WithinDayConfigGroup extends ReflectiveConfigGroup {
     private int agentsPerIteration = 1;
     private String trainAgentIDList = "";
     private double samplingPercentage = 1.0;
+    private long splitSeed = -1; 
 
     private String replanner = "default";
     private String observer = "default";
@@ -75,6 +76,12 @@ public class WithinDayConfigGroup extends ReflectiveConfigGroup {
 
     @StringSetter("samplingPercentage")
     public void setSamplingPercentage(double samplingPercentage) { this.samplingPercentage = samplingPercentage; }
+
+    @StringGetter("splitSeed")
+    public long getSplitSeed() { return splitSeed; }
+
+    @StringSetter("splitSeed")
+    public void setSplitSeed(long splitSeed) { this.splitSeed = splitSeed; }
 
     @StringGetter("modes")
     public static String getModes() { return modes; }
