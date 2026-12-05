@@ -1,5 +1,8 @@
 package org.matsim.withinday.core;
 
+import java.io.IOException;
+import java.net.URL;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -17,8 +20,10 @@ import org.apache.logging.log4j.Logger;
 import org.matsim.api.core.v01.Scenario;
 import org.matsim.api.core.v01.population.Person;
 import org.matsim.api.core.v01.population.Plan;
+import org.matsim.core.config.ConfigGroup;
 import org.matsim.core.mobsim.framework.MobsimAgent;
 import org.matsim.core.mobsim.qsim.agents.WithinDayAgentUtils;
+import org.matsim.withinday.utils.AgentFilterListReader;
 import org.matsim.withinday.utils.WithinDayConfigGroup;
 
 import com.google.inject.Inject;
@@ -37,9 +42,9 @@ import org.matsim.api.core.v01.Id;
  * <h3>Key Architectural Responsibilities:</h3>
  * <ol>
  *   <li><strong>Tier-1 Simulation Subspace Filtering:</strong> Establishes a master pool of eligible 
- *       special agents at simulation startup. It prioritizes explicit user-defined lists 
- *       ({@code trainAgentIDList}) or falls back to a deterministic percentage sample of the total 
- *       population (defaulting to 10%).</li>
+ *       special agents at simulation startup. It prioritizes the user-defined {@code agentFilterList}
+ *       (a csv file with train and test agents, or a simple id list used for both) or falls back to a
+ *       deterministic percentage sample of the total population (defaulting to 10%).</li>
  *   <li><strong>Tier-2 Iteration-Level Subsampling &amp; Capping:</strong> Subsamples agents from the master 
  *       subspace at the start of each simulation iteration, applying runtime population caps 
  *       ({@code agentsPerIteration}) to maintain scalable control over active scenario agents.</li>
@@ -68,6 +73,11 @@ public class AgentSelector {
     private final Set<Id<Person>> simulationAgentSubspace = new HashSet<>();
     private final Set<Id<Person>> simulationAgentTestSubspace = new HashSet<>();
     
+    // Train and test agents of withinday.agentFilterList (both empty = percentage based sampling)
+    private final List<Id<Person>> filterTrainAgents = new ArrayList<>();
+    private final List<Id<Person>> filterTestAgents = new ArrayList<>();
+    private Boolean lastPoolWasTest = null;
+
     // Active subset of agents participating in the current iteration (Tier 2)
     private final Set<Id<Person>> selectedAgents = new HashSet<>();
     private int totalAgents;
@@ -140,48 +150,156 @@ public class AgentSelector {
 
     /**
      * Sets up the fixed master pool of agents.
-     * The agents are selected based on explicit lists, or specified percentage sampling (defaulting to 10%).
+     * The agents are taken from {@code withinday.agentFilterList}, or selected by percentage sampling (defaulting to 10%).
      */
     public void sampleAgentsForSimulation() {
         simulationAgentSubspace.clear();
+        filterTrainAgents.clear();
+        filterTestAgents.clear();
+        lastPoolWasTest = null;
 
         if (this.configGroup == null) {
             log.error("AgentSelector: WithinDayConfigGroup is null! Cannot initialize simulation subspace.");
             return;
         }
 
+        if (hasAgentFilterList()) {
+            String filterList = this.configGroup.getAgentFilterList().trim();
+            if (loadAgentFilterList(filterList)) return;
+            log.warn("AgentSelector: agent filter list has no usable train agents -> falling back to percentage based sampling.");
+        }
+
         double samplingPercentage = this.configGroup.getSamplingPercentage();
-        Collection<String> explicitTrainAgentIds = new ArrayList<>();
-
-        String filterListString = this.configGroup.getTrainAgentIDList();
-        if (this.configGroup != null && filterListString != null && !filterListString.isBlank()) {
-            explicitTrainAgentIds = Arrays.asList(filterListString.split("\\s*,\\s*"));
-        } else {
-            explicitTrainAgentIds = Collections.emptyList();
-        }
-
-        List<Person> candidatePool = new ArrayList<>();
-
-        if (explicitTrainAgentIds != null && !explicitTrainAgentIds.isEmpty()) {
-            for (String agentIdStr : explicitTrainAgentIds) {
-                if (agentIdStr == null || agentIdStr.isBlank()) continue;
-                Id<Person> id = Id.createPersonId(agentIdStr.trim());
-                Person person = scenario.getPopulation().getPersons().get(id);
-                if (person != null) {
-                    candidatePool.add(person);
-                } else {
-                    log.warn("AgentSelector: Explicit train agent ID '{}' not found in population.", agentIdStr);
-                }
-            }
-            log.info("AgentSelector: Initialized simulation subspace with {} explicit training agents.", candidatePool.size());
-        } else {
-            double trainPercentage = (samplingPercentage > 0.0) ? samplingPercentage : DEFAULT_TRAIN_PERCENTAGE;
-            candidatePool = sampleTrainTestSplit(trainPercentage);
-        }
-
-        for (Person p : candidatePool) {
+        double trainPercentage = (samplingPercentage > 0.0) ? samplingPercentage : DEFAULT_TRAIN_PERCENTAGE;
+        for (Person p : sampleTrainTestSplit(trainPercentage)) {
             simulationAgentSubspace.add(p.getId());
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Agent filter list (withinday.agentFilterList)
+    // ------------------------------------------------------------------
+
+    /**
+     * Whether {@code withinday.agentFilterList} is set.
+     */
+    protected boolean hasAgentFilterList() {
+        String value = (this.configGroup == null) ? null : this.configGroup.getAgentFilterList();
+        return value != null && !value.isBlank();
+    }
+
+    /**
+     * Last iteration that is a training iteration. Up to and including it, the active agents are drawn from the
+     * train list of the agent filter list, afterwards from the test list. The base class has no training phase;
+     * subclasses return the cutoff of their training configuration.
+     */
+    protected int trainingCutoffIteration() {return Integer.MAX_VALUE;}
+
+    /**
+     * Called after the train and test agents of the agent filter list were set (hook for extra checks or logging).
+     */
+    protected void onAgentFilterListLoaded(List<Id<Person>> train, List<Id<Person>> test) {}
+
+   /**
+     * Reads {@code withinday.agentFilterList} and fills the train and test subspace from it. The value is either
+     * <ul>
+     *   <li>a path to a csv file with {@code agent_id} and {@code role}/{@code split} columns: train and test agents are
+     *       listed explicitly, or</li>
+     *   <li>a simple comma separated list of agent ids (or a csv without a role column): the train and test agents are the same.</li>
+     * </ul>
+     *
+     * @return {@code true} if the lists were used; {@code false} if no train agent of the list exists in the population
+     *         (the caller then falls back to percentage based sampling).
+     * @throws IllegalStateException if a csv file cannot be read (a wrong path must not silently change the experiment).
+     */
+    private boolean loadAgentFilterList(String value) {
+        AgentFilterListReader.Result result;
+        try {
+            result = AgentFilterListReader.parse(resolveFilterListFile(value));
+        } catch (IOException | RuntimeException e) {
+            throw new IllegalStateException("Cannot read file: " + e.getMessage(), e);
+        }
+
+        List<Id<Person>> train = resolveAgents(result.train, "train");
+        List<Id<Person>> test = resolveAgents(result.test, "test");
+        if (train.isEmpty()) return false;
+
+        filterTrainAgents.addAll(train);
+        filterTestAgents.addAll(test);
+        setSimulationSubspaces(train, test);
+
+        onAgentFilterListLoaded(train, test);
+        return true;
+    }
+
+    /**
+     * A csv given as a bare or relative file name is looked up like every other MATSim input file: as given
+     * (working directory), otherwise relative to the folder of the config file. An id list is returned unchanged.
+     */
+    private String resolveFilterListFile(String value) {
+        String v = value.trim();
+        if (!AgentFilterListReader.isFile(v)) return value;
+        try {
+            URL url = ConfigGroup.getInputFileURL(this.scenario.getConfig().getContext(), v);
+            String resolved = Paths.get(url.toURI()).toString();
+
+            return resolved;
+        } catch (Exception e) {
+            log.warn("AgentSelector: agent filter list '{}' was not found ({}).", v, this.scenario.getConfig().getContext());
+            return value;
+        }
+    }
+    
+    /**
+     * Turns agent id strings into population ids; ids that are not in the population are dropped with a warning.
+     */
+    private List<Id<Person>> resolveAgents(List<String> ids, String listName) {
+        List<Id<Person>> resolved = new ArrayList<>();
+        int missing = 0;
+        for (String idString : ids) {
+            Id<Person> id = Id.createPersonId(idString);
+            if (scenario.getPopulation().getPersons().containsKey(id)) {
+                resolved.add(id);
+            } else if (missing++ < 5) {
+                log.warn("AgentSelector: {} agent '{}' of the filter list is not in the population.", listName, idString);
+            }
+        }
+        if (missing > 0) log.warn("AgentSelector: {} of {} {} agents are not in the population and were dropped.", missing, ids.size(), listName);
+        return resolved;
+    }
+
+    /**
+     * Replaces the train and test subspace with explicit agent lists.
+     */
+    private void setSimulationSubspaces(Collection<Id<Person>> train, Collection<Id<Person>> test) {
+        simulationAgentSubspace.clear();
+        simulationAgentSubspace.addAll(train);
+        simulationAgentTestSubspace.clear();
+        simulationAgentTestSubspace.addAll(test);
+    }
+
+    /**
+     * Returns the agents from which the active agents of the given iteration are drawn: with an agent filter list
+     * the train list up to and including {@link #trainingCutoffIteration()} and the test list afterwards; a run with
+     * {@code withinday.dataset=test} always uses the test list. Without a filter list it is the simulation subspace.
+     *
+     * @return A modifiable list that the caller shuffles and truncates.
+     */
+    private List<Id<Person>> iterationPool(int iteration) {
+        if (filterTrainAgents.isEmpty()) return new ArrayList<>(simulationAgentSubspace);
+
+        boolean testPhase = "test".equalsIgnoreCase(WithinDayConfigGroup.getDataSetType()) || iteration > trainingCutoffIteration();
+        boolean useTest = testPhase && !filterTestAgents.isEmpty();
+
+        if (lastPoolWasTest == null || lastPoolWasTest != useTest) {
+            log.info("AgentSelector: iteration {} draws its agents from the {} list ({} agents; training cutoff iteration {}).",
+                    iteration, useTest ? "TEST" : "TRAIN", useTest ? filterTestAgents.size() : filterTrainAgents.size(), trainingCutoffIteration());
+            if (testPhase && !useTest) {
+                log.warn("AgentSelector: test phase reached but the filter list has no test agents -> using the train list.");
+            }
+            lastPoolWasTest = useTest;
+        }
+        return new ArrayList<>(useTest ? filterTestAgents : filterTrainAgents);
     }
 
     /**
@@ -222,9 +340,8 @@ public class AgentSelector {
         }
  
         // Draw the test set first
-        long splitSeed = (this.configGroup.getSplitSeed() >= 0)? this.configGroup.getSplitSeed(): this.randomSeed;
-        long testSeed = splitSeed;
-        long trainSeed = splitSeed + 1L;
+        long testSeed = configGroup.getSplitSeed();
+        long trainSeed = testSeed + 1L;
         
         // Sample the train dataset
         int samplePopulationSize = samplingBaseSize(total);
@@ -343,7 +460,7 @@ public class AgentSelector {
     public void sampleAgentsForIteration(int iteration) {
         selectedAgents.clear();
 
-        List<Id<Person>> poolList = new ArrayList<>(simulationAgentSubspace);
+        List<Id<Person>> poolList = iterationPool(iteration);
         long dynamicSeed = (iteration * 31L) + this.randomSeed;
         Random iterationRandom = new Random(dynamicSeed);
         Collections.shuffle(poolList, iterationRandom);

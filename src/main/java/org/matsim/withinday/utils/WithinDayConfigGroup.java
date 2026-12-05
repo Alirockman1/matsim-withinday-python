@@ -16,7 +16,7 @@ public class WithinDayConfigGroup extends ReflectiveConfigGroup {
     private static String tourModesList;
 
     private int agentsPerIteration = 1;
-    private String trainAgentIDList = "";
+    private String agentFilterList = "";
     private double samplingPercentage = 1.0;
     private long splitSeed = -1; 
 
@@ -31,7 +31,7 @@ public class WithinDayConfigGroup extends ReflectiveConfigGroup {
         Collection<Id<Person>> ids = new HashSet<>();
         
         // Get the original string
-        String rawList = this.trainAgentIDList; 
+        String rawList = this.agentFilterList; 
 
         if (rawList != null && !rawList.isEmpty()) {
             // Split by comma
@@ -65,11 +65,11 @@ public class WithinDayConfigGroup extends ReflectiveConfigGroup {
     @StringSetter("agentsPerIteration")
     public void setAgentsPerIteration(int agentsPerIteration) { this.agentsPerIteration = agentsPerIteration; }
 
-    @StringGetter("trainAgentIDList")
-    public String getTrainAgentIDList() { return trainAgentIDList; }
+    @StringGetter("agentFilterList")
+    public String getAgentFilterList() { return agentFilterList; }
 
-    @StringSetter("trainAgentIDList")
-    public void setTrainAgentIDList(String trainAgentIDList) { this.trainAgentIDList = trainAgentIDList;}
+    @StringSetter("agentFilterList")
+    public void setAgentFilterList(String agentFilterList) { this.agentFilterList = agentFilterList; }
 
     @StringGetter("samplingPercentage")
     public double getSamplingPercentage() { return samplingPercentage; }

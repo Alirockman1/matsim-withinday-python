@@ -58,6 +58,18 @@ public class RunRLModeChoice extends RunWithinDay {
     }
 
     @Override
+    protected void applyFrameworkSettings(Config config) {
+        super.applyFrameworkSettings(config);
+
+        config.replanning().clearStrategySettings();
+        ReplanningConfigGroup.StrategySettings keepPlan = new ReplanningConfigGroup.StrategySettings();
+        keepPlan.setStrategyName(DefaultPlanStrategiesModule.DefaultSelector.KeepLastSelected);
+        keepPlan.setWeight(1.0);
+        config.replanning().addStrategySettings(keepPlan);
+        config.replanning().setMaxAgentPlanMemorySize(1);
+    }
+
+    @Override
     protected AbstractModule createModule(Scenario scenario, Config config) {
         // Retrieve WithinDayConfigGroup to check custom replanner/observer configurations
         WithinDayConfigGroup withindayModule = ConfigUtils.addOrGetModule(config, WithinDayConfigGroup.class);
@@ -73,6 +85,7 @@ public class RunRLModeChoice extends RunWithinDay {
 
                 // Selector
                 bind(AgentSelector.class).to(ZoneRestrictedAgentSelector.class).asEagerSingleton();
+                //bind(AgentSelector.class).asEagerSingleton();
                 
                 // Observer & Replanner
                 bindDynamicClass(WithinDayReplanner.class, replannerClass, CustomRLReplanner.class);

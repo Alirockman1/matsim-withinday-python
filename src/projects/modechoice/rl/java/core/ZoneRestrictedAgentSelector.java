@@ -44,6 +44,12 @@ import modechoice.rl.java.utils.TrafficAnalysisZoneLoader;
  * pool, not to the whole population. The test set is a fixed ratio of the train set,
  * drawn from the remaining eligible persons.
  * </p>
+ * <p>
+ * If {@code withinday.agentFilterList} is set, the parent class takes the train and test agents from it instead
+ * (csv with train/test roles, or a simple id list used for both) and this class only supplies the training cutoff
+ * iteration: iterations up to {@code trainingCutoffIteration} draw from the train list, later ones from the test list.
+ * The listed agents are then not re-filtered; the number of listed agents outside the zone region is logged.
+ * </p>
  */
 public class ZoneRestrictedAgentSelector extends AgentSelector {
 
@@ -61,6 +67,9 @@ public class ZoneRestrictedAgentSelector extends AgentSelector {
     /** Cache of the highest zone bin visited by each person, so each plan is evaluated only once. */
     private final Map<Id<Person>, Integer> maxBinByPerson = new HashMap<>();
 
+    /** Last training iteration (the same cutoff the replanner uses to decide train vs. test behaviour). */
+    private final int trainingCutoffIteration;
+
     /**
      * Constructs the selector via dependency injection and reads the zone restriction
      * from the custom configuration group.
@@ -76,6 +85,26 @@ public class ZoneRestrictedAgentSelector extends AgentSelector {
 
         CustomConfigGroup custom = (CustomConfigGroup) scenario.getConfig().getModule(CustomConfigGroup.GROUP_NAME);
         this.innerZoneCount = (custom != null) ? custom.getFilteredZonesCount() : 0;
+        this.trainingCutoffIteration = (custom != null) ? custom.getTrainingCutoffIteration() : Integer.MAX_VALUE;
+    }
+
+    /** Training cutoff of the agent filter list: later iterations draw from the test list. */
+    @Override
+    protected int trainingCutoffIteration() {return trainingCutoffIteration;}
+
+    /**
+     * Logs how many listed agents are not inside the zone region. Only informative: the list was built for a
+     * region, so a non-zero number means the list and the current {@code filterZoneCount} do not match.
+     */
+    @Override
+    protected void onAgentFilterListLoaded(List<Id<Person>> train, List<Id<Person>> test) {
+        log.info("ZoneRestrictedAgentSelector: listed agents outside the zone region (should be 0): {} train, {} test.",
+                countOutsideRegion(train), countOutsideRegion(test));
+    }
+
+    private long countOutsideRegion(List<Id<Person>> ids) {
+        if (!isRestricted() || TrafficAnalysisZoneLoader.getTotalBins() == 0) return 0;
+        return ids.stream().filter(id -> !isEligiblePerson(scenario.getPopulation().getPersons().get(id))).count();
     }
 
     /**
@@ -116,6 +145,11 @@ public class ZoneRestrictedAgentSelector extends AgentSelector {
     @Override
     public void sampleAgentsForSimulation() {
         maxBinByPerson.clear();
+
+        if (hasAgentFilterList()) {              // explicit train/test agents: no zone based pool sizing needed
+            super.sampleAgentsForSimulation();
+            return;
+        }
 
         if (!isRestricted()) {
             log.info("ZoneRestrictedAgentSelector: no zone restriction applied.");

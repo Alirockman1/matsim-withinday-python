@@ -44,8 +44,8 @@
 
 		<param name="startTime" value="00:00:00" />
 		<param name="endTime" value="30:00:00" />
-		<param name="flowCapacityFactor" value="0.1" /> <!-- 10 % scaled simulation -->
-		<param name="storageCapacityFactor" value="0.1" /> <!-- 10 % scaled simulation -->
+		<param name="flowCapacityFactor" value="0.3" />
+		<param name="storageCapacityFactor" value="0.3" />
 		<param name="numberOfThreads" value="4" />
 		<param name="snapshotperiod" value="00:00:10"/>
 
@@ -292,7 +292,7 @@
         <param name="externalModelFileName" value="modeChoiceModel.xml" />
 		<param name="dataset" value="train" />
         <!--<param name="trainAgentIDList" value="32286_2,43497_2" />-->
-		<!--<param name="trainAgentIDList" value="10047_1" />-->
+		<param name="agentFilterList" value="greedy_selected_agents_zone_pair.csv" />
 		<param name="samplingPercentage" value="0.01" />
 		<param name="splitSeed" value="42" />
 		<param name="agentsPerIteration" value="1" />

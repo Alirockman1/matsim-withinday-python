@@ -17,5 +17,7 @@
         <param name="epsilonDecay" value="0.9995" />
         <param name="discontinuityPenalty" value="1.0" />
         <param name="retrievalCostPenalty" value="1.5" />
+        <param name="hasZone" value="true" />
+        <param name="hasPreviousMode" value="false" />
     </module>
 </config>

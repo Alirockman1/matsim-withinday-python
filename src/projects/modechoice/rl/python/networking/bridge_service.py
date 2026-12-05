@@ -4,7 +4,7 @@ from typing import Dict, Any
 
 from python_matsim_bridge import BaseSimulationBridgeService
 from modechoice.rl.python.utils.SessionManager import *
-from modechoice.rl.python.utils.StateUtils import prepare_state, get_chosen_action
+from modechoice.rl.python.utils.StateUtils import prepare_state, get_chosen_action, configure_state
 from modechoice.rl.python.core.RLAgent import DecentralizedQLearningAgent as Agent
 
 logger = logging.getLogger("matsim_bridge")
@@ -36,6 +36,7 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
         """
         with self._lock:
             self.session_config = config_data
+            configure_state(config_data)
 
             # Update class global parameter
             Agent.configure_global_parameters(config_data)
@@ -50,7 +51,7 @@ class ReinforcementLearningBridgeService(BaseSimulationBridgeService):
         """
         with self._lock:
             agent = self._get_or_create_agent(agent_tag)
-            state = prepare_state(agent_tag, observation, self.trip_memory, False)
+            state = prepare_state(agent_tag, observation, self.trip_memory)
 
             if dataset != "test":
                 agent.init_state(state)

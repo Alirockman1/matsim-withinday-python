@@ -7,8 +7,8 @@
         <param name="loadCheckpoint" value="" />
         <param name="TAZFileName" value="sioux_falls_taz.shp" />
         <param name="autoEncoderModel" value="" />
-        <param name="saveInterval" value="1" /> 
-        <param name="validationInterval" value="100" /> 
+        <param name="saveInterval" value="5" /> 
+        <param name="validationInterval" value="25" /> 
         <param name="trainingCutoffIteration" value="800" /> 
         <param name="alpha" value="0.1" />
         <param name="gamma" value="0.9" />

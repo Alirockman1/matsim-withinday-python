@@ -18,6 +18,8 @@ public class CustomConfigGroup extends ReflectiveConfigGroup {
     private double discontinuityPenalty = 1.0;
     private double retrievalCostPenalty = 1.5;
     private int filterZoneCount = 0;
+    private boolean hasZone = true;
+    private boolean hasPreviousMode = false;
 
     // Optional Strings
     private String TAZFileName = null;
@@ -140,5 +142,17 @@ public class CustomConfigGroup extends ReflectiveConfigGroup {
 
     @StringSetter("filterZoneCount")
     public void setFilteredZonesCount(int filterZoneCount) { this.filterZoneCount = filterZoneCount; }
+
+    @StringGetter("hasZone")
+    public boolean getFlagHasZone() { return hasZone; }
+
+    @StringSetter("hasZone")
+    public void setFlagHasZone(boolean hasZone) { this.hasZone = hasZone; }
+
+    @StringGetter("hasPreviousMode")
+    public boolean getFlagHasPreviousMode() { return hasPreviousMode; }
+
+    @StringSetter("hasPreviousMode")
+    public void setFlagHasPreviousmode(boolean hasPreviousMode) { this.hasPreviousMode = hasPreviousMode; }
 
 }

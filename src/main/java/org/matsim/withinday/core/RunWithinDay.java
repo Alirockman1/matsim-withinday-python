@@ -88,7 +88,7 @@ public abstract class RunWithinDay {
         config.controller().setWritePlansInterval(1);
         config.controller().setWriteEventsInterval(1);
         config.controller().setWriteSnapshotsInterval(0);
-        config.controller().setCreateGraphsInterval(1);
+        config.controller().setCreateGraphsInterval(0);
         config.controller().setDumpDataAtEnd(false);
     }
     

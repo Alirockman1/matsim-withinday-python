@@ -97,13 +97,14 @@ public class CustomRLReplanner extends WithinDayReplanner {
         jsonMap.put("epsilonDecay", customConfigGroup.getEpsilonDecay());
         jsonMap.put("epsilonMinimum", customConfigGroup.getEpsilonMinimum());
         jsonMap.put("trainingCutoffIteration", customConfigGroup.getTrainingCutoffIteration());
-        //jsonMap.put("outputDirectory", scenario.getConfig().controller().getOutputDirectory());
         jsonMap.put("modes", AgentAssetInventory.getSimulationModesAsString());
         jsonMap.put("tourBasedModes", AgentAssetInventory.getSimulationTourBasedModesAsString());
         jsonMap.put("outputDirectory", absoluteOutputDirectory);
         jsonMap.put("modelFileName", fullPath.getAbsolutePath());
         jsonMap.put("checkpointModel", latestCheckpointPath);
         jsonMap.put("randomSeed", config.global().getRandomSeed());
+        jsonMap.put("stateHasZone", customConfigGroup.getFlagHasZone());
+        jsonMap.put("previousMode", customConfigGroup.getFlagHasPreviousMode());
 
         communicationManager.httpPost(gson.toJson(jsonMap), "/session/configure", 30, null);
 

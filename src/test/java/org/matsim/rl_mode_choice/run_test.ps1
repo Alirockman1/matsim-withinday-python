@@ -1,6 +1,6 @@
 # --- PARAMETERS (Change these as needed to test your setup) ---
 $RUN_SCRIPT = "/app/src/projects/modechoice/rl/python/core/run_rl_pipeline.py"
-$CONFIG_NAME = "config.xml"
+$CONFIG_NAME = "synthetic/config.xml"
 $OBSERVER_CLASS = "CustomRLObserver"
 $REPLANNER_CLASS = "CustomRLReplanner"
 $SCENARIO_NAME = "sioux_falls"
@@ -11,15 +11,19 @@ $MAX_TRAINING_ITERATION = "690"
 $NUM_THREADS = "1"
 $MEMORY = "12g"
 
+# Project Specific Parameters
 #$PARAMS = "alpha=0.367435 gamma=0.892101 epsilon_minimum=0.001044 epsilon_decay=0.966574 w_1=2.59894 w_2=3.405791"
-$PARAMS = "alpha=0.3 gamma=0.892101 epsilon_minimum=0.01 epsilon_decay=0.98 w_1=1.0 w_2=1.0 filter_zone_count=5 train_percentage=0.2"
+$PARAMS = "alpha=0.3 gamma=0.892101 epsilon_minimum=0.01 epsilon_decay=0.98 w_1=1.0 w_2=1.0"
+$NUM_AGENTS_PER_ITERATION = "1"
 $SEED_NUMBER = "42"
 $INTERNAL_PORT = "5099"
+$TRAIN_PERCENTAGE = "0.2"
+$FILTER_ZONES = "5"
+$HAS_ZONE = "true"
 
-# Development Pipeline Toggles
-$NUM_AGENTS_PER_ITERATION = "1"
+# Development Parameters
 $UPDATE_JAR = $false
-$REBUILT_DOCKER = $true
+$REBUILT_DOCKER = $false
 
 # Base Windows workspace directory 
 $CurrentDir = $PSScriptRoot
@@ -119,6 +123,9 @@ wsl docker run --rm -it `
     -e OBSERVER_CLASS="$OBSERVER_CLASS" `
     -e RUN_SCRIPT="$RUN_SCRIPT" `
     -e SEED="$SEED_NUMBER" `
+    -e FILTER_ZONES="$FILTER_ZONES" `
+    -e TRAIN_PERCENTAGE="$TRAIN_PERCENTAGE" `
+    -e HAS_ZONE="$HAS_ZONE" `
     -v "${WSL_INPUT}:/app/scenarios/${SCENARIO_NAME}/input" `
     -v "${WSL_OUTPUT}:/app/scenarios/${SCENARIO_NAME}/output" `
     -v "${WSL_SHARED}:/app/shared_storage" `
